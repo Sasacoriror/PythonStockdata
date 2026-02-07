@@ -1,6 +1,6 @@
 import yfinance as yf
+import pandas as pd
 from fastapi import HTTPException
-
 
 def getStockData(symbol: str):
     
@@ -39,6 +39,66 @@ def getStockData(symbol: str):
             "recommendation_key": safe(info.get("recommendationKey")),     # buy / hold / sell
             "implied_upside_pct": safe(upside),
         }
+        
+        dataAvaialble = yf.download(symbol.upper(), period="max", interval="1d", auto_adjust=False, progress=False)
+
+        prices = dataAvaialble["Adj Close"].dropna()
+
+        if len(prices) < 10:
+            raise Exception("Not enough historical data")
+        
+        todayPrice = prices.iloc[-1]
+        todayDate = prices.index[-1]
+
+        def priceNowOrBefore(data):
+            return prices.loc[:data].iloc[-1]
+        
+        def percentage(oldPrice):
+            return round(((todayPrice - oldPrice) / oldPrice) * 100, 2)
+        
+        oneDayPrice = prices.iloc[-2]
+        fiveDayPrice = prices.iloc[-6]
+
+        oneMonthPrice = priceNowOrBefore(
+            todayDate - pd.DateOffset(months=1)
+        )
+
+        sixMonthPrice = priceNowOrBefore(
+            todayDate - pd.DateOffset(months=6)
+        )
+
+        ytdPrice = priceNowOrBefore(
+            pd.Timestamp(year=todayDate.year, month=1, day=1)
+        )
+
+        oneYearPrice = priceNowOrBefore(
+            todayDate - pd.DateOffset(years=1)
+        )
+
+        threeYearPrice = priceNowOrBefore(
+            todayDate - pd.DateOffset(years=3)
+        )
+
+        fiveYearPrice = priceNowOrBefore(
+            todayDate - pd.DateOffset(years=5)
+        )
+
+        tenYearPrice = priceNowOrBefore(
+            todayDate - pd.DateOffset(years=10)
+        )
+
+        price_changes = {
+            "one_Day": percentage(oneDayPrice),
+            "five_Day": percentage(fiveDayPrice),
+            "one_Month": percentage(oneMonthPrice),
+            "six_Month": percentage(sixMonthPrice),
+            "year_To_Date": percentage(ytdPrice),
+            "one_Year": percentage(oneYearPrice),
+            "three_Year": percentage(threeYearPrice),
+            "five_Year": percentage(fiveYearPrice),
+            "ten_Year": percentage(tenYearPrice)
+        }
+        
 
         dataAvaialble = yf.download(symbol.upper(), period="max", interval="1d", auto_adjust=False, progress=False)
 
@@ -108,7 +168,41 @@ def getStockData(symbol: str):
 
     except Exception as ex:
         raise HTTPException(status_code=400, detail=str(ex))
-    
+
+def getDividendPayout(symbol):
+    try:
+        ticker = yf.Ticker(symbol.upper())
+        info = ticker.info
+
+        eps = info.get("trailingEps")
+        dividendPershare = info.get("dividendRate")
+        freeCashFlow = info.get("freeCashflow")
+        sharesOutstanding = info.get("sharesOutstanding")
+
+        eps_Payout = None
+        fcf_Payout = None
+
+
+        if eps and dividendPershare:
+            eps_Payout = dividendPershare / eps
+
+        if freeCashFlow and sharesOutstanding and dividendPershare:
+            total_Dividend = dividendPershare * sharesOutstanding
+            fcf_Payout = total_Dividend / freeCashFlow
+
+
+        dividend = {
+            "Symbol": symbol.upper(),
+            "payout_ratio_eps": safe(eps_Payout),
+            "payout_ratio_fcf": safe(fcf_Payout),
+        }
+
+        return {
+            "Dividend_payout": dividend
+        }
+
+    except Exception as ex:
+        raise HTTPException(status_code=400, detail=str(ex))
 
 def safe(value):
     if value is None:
