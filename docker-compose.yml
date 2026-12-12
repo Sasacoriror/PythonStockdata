@@ -1,0 +1,10 @@
+services:
+  financial-api:
+    build: .
+    container_name: dividend-tracker-financial-api
+    ports:
+      - "8000:8000"
+    environment:
+      # Replace * with your frontend origin(s) before production.
+      CORS_ORIGINS: "*"
+    restart: unless-stopped
