@@ -3,7 +3,15 @@ import os
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from .routes import router
+from .api.v1.router import router
+
+import warnings
+
+warnings.filterwarnings(
+    "ignore",
+    message=r"Timestamp\.utcnow is deprecated.*",
+    module=r"yfinance\..*",
+)
 
 
 app = FastAPI(
